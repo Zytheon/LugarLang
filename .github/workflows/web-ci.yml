@@ -1,3 +1,4 @@
+
 name: LugarLang Web CI
 
 on:
@@ -10,8 +11,12 @@ on:
 
 jobs:
   web-quality-checks:
-    name: Web Build and Browser Tests
+    name: Web Build, Browser Tests and SonarQube
     runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      id-token: write
 
     defaults:
       run:
@@ -20,6 +25,12 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Authenticate with SonarQube Cloud
+        uses: SonarSource/sonarqube-auth-action@v1.2
+        id: auth
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -52,3 +63,10 @@ jobs:
             LugarLang.Web/playwright-report/
             LugarLang.Web/test-results/
           retention-days: 7
+
+      - name: SonarQube Cloud Scan
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16
+        with:
+          args: >
+            -Dsonar.organization=${{ steps.auth.outputs.organization }}
+            -Dsonar.projectKey=${{ steps.auth.outputs.project-key }}
