@@ -11,7 +11,7 @@ on:
 
 jobs:
   web-quality-checks:
-    name: Web Build, Browser Tests and SonarQube
+    name: Web Build and Browser Tests
     runs-on: ubuntu-latest
 
     permissions:
