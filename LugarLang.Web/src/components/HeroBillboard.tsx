@@ -24,15 +24,17 @@ function HeroBillboard({
 
                 {place && (
                     <div className="hero-billboard">
-                        <div
-                            key={place.id}
-                            className="hero-billboard-photo"
-                            style={
-                                photo
-                                    ? { backgroundImage: `url("${photo}")` }
-                                    : undefined
-                            }
-                        />
+                        {photo && (
+                            <img
+                                key={place.id}
+                                className="hero-billboard-photo"
+                                src={photo}
+                                alt=""
+                                loading="eager"
+                                fetchPriority="high"
+                                decoding="async"
+                            />
+                        )}
 
                         <div className="hero-billboard-shade" />
 
