@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react'
 import './App.css'
 
@@ -7,22 +6,36 @@ import type { ContentBundle, Place } from './types/content'
 
 import PlaceDetails from './pages/PlaceDetails'
 import MapPage from './pages/MapPage'
+import HeroBillboard from './components/HeroBillboard'
+import PlaceRow from './components/PlaceRow'
 
-type CurrentPage = 'discover' | 'map'
+type CurrentPage = 'discover' | 'map' | 'ride'
+
+// Category rows with fewer places than this are hidden.
+// Raise it (for example to 3) once you have more content.
+const MIN_ROW_PLACES = 1
+
+// Maximum number of featured places the hero rotates through.
+const MAX_HERO_PLACES = 5
 
 function App() {
     const [content, setContent] = useState<ContentBundle | null>(null)
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
 
-    const [selectedCategoryId, setSelectedCategoryId] =
-        useState<string | null>(null)
-
     const [selectedPlace, setSelectedPlace] =
         useState<Place | null>(null)
 
     const [currentPage, setCurrentPage] =
         useState<CurrentPage>('discover')
+
+    const [scrolled, setScrolled] = useState(false)
+    const [heroIndex, setHeroIndex] = useState(0)
+
+    const [selectedRegionName, setSelectedRegionName] =
+        useState('Northern Mindanao')
+
+    const [regionMenuOpen, setRegionMenuOpen] = useState(false)
 
     // Load content from the LugarLang API
     useEffect(() => {
@@ -49,11 +62,31 @@ function App() {
         loadContent()
     }, [])
 
+    // Make the top bar solid once the page has scrolled
+    useEffect(() => {
+        function handleScroll() {
+            setScrolled(window.scrollY > 40)
+        }
+
+        handleScroll()
+        window.addEventListener('scroll', handleScroll, { passive: true })
+
+        return () => window.removeEventListener('scroll', handleScroll)
+    }, [])
+
     // Get the selected region
     const selectedRegion =
         content?.regions.find(
-            region => region.name === 'Northern Mindanao'
+            region => region.name === selectedRegionName
         ) ?? content?.regions[0]
+
+    // Only regions that have at least one place can be chosen
+    const allPlaces = content?.places ?? []
+
+    const availableRegions =
+        content?.regions.filter(region =>
+            allPlaces.some(place => place.region === region.name)
+        ) ?? []
 
     // Get places belonging to the selected region
     const regionPlaces = content?.places.filter(
@@ -70,85 +103,97 @@ function App() {
         .filter(category => category.isEnabled)
         .sort((a, b) => a.displayOrder - b.displayOrder) ?? []
 
-    // Identify the selected category
-    const selectedCategory = enabledCategories.find(
-        category => category.id === selectedCategoryId
+    // The banner rotates through up to 5 featured places, photos first
+    const featuredWithPhotos = featuredPlaces.filter(
+        place => place.photos?.[0] || place.imageUrl
     )
 
-    // Filter places according to the selected category
-    const displayedPlaces = selectedCategoryId
-        ? regionPlaces.filter(
-            place => place.categoryId === selectedCategoryId
-        )
-        : featuredPlaces
+    const heroPlaces = (
+        featuredWithPhotos.length > 0 ? featuredWithPhotos : featuredPlaces
+    ).slice(0, MAX_HERO_PLACES)
+
+    const activeHeroIndex =
+        heroPlaces.length > 0 ? heroIndex % heroPlaces.length : 0
+
+    // Featured places that are not already in the banner
+    const moreFeaturedPlaces = featuredPlaces.filter(
+        place => !heroPlaces.includes(place)
+    )
+
+    // Rotate the hero every 8 seconds
+    useEffect(() => {
+        if (heroPlaces.length < 2) return
+
+        const timer = window.setInterval(() => {
+            setHeroIndex(index => index + 1)
+        }, 8000)
+
+        return () => window.clearInterval(timer)
+    }, [heroPlaces.length, heroIndex])
+
+    // One row per category
+    const categoryRows = enabledCategories
+        .map(category => ({
+            category,
+            places: regionPlaces.filter(
+                place => place.categoryId === category.id
+            ),
+        }))
+        .filter(row => row.places.length >= MIN_ROW_PLACES)
+
+    const isDiscover = !selectedPlace
 
     // Open a place's details
     function openPlace(place: Place) {
         setSelectedPlace(place)
     }
 
-    // Return to Discover
-    function openDiscover() {
-        setSelectedPlace(null)
-        setCurrentPage('discover')
-    }
-
-    // Open Map
-    function openMap() {
-        setSelectedPlace(null)
-        setCurrentPage('map')
+    // Switch to another region
+    function chooseRegion(name: string) {
+        setSelectedRegionName(name)
+        setRegionMenuOpen(false)
+        setHeroIndex(0)
     }
 
     return (
-        <div className="app">
+        <div className="app discover-theme">
+
+            <div
+                className={`page-background ${selectedPlace ? 'page-background-dim' : ''}`}
+                style={
+                    selectedRegion?.photo
+                        ? {
+                            backgroundImage: `linear-gradient(rgba(13, 23, 34, 0.4), rgba(13, 23, 34, 0.75)), url("${selectedRegion.photo}")`,
+                        }
+                        : undefined
+                }
+            />
 
             {/* Header */}
-            <header className="topbar">
+            <header
+                className={`topbar ${isDiscover ? 'topbar-overlay' : ''} ${scrolled ? 'scrolled' : ''}`}
+            >
                 <div className="brand">
                     <span className="brand-icon">L</span>
                     <span>LugarLang</span>
                 </div>
 
-                <nav>
-                    <a
-                        className={
-                            currentPage === 'discover' && !selectedPlace
-                                ? 'active'
-                                : ''
-                        }
-                        href="#discover"
-                        onClick={event => {
-                            event.preventDefault()
-                            openDiscover()
-                        }}
-                    >
-                        Discover
-                    </a>
+                <div className="topbar-right">
+                    {isDiscover && (
+                        <div className="region-pill">
+                            📍 {selectedRegion?.name ?? 'Philippines'}
+                        </div>
+                    )}
 
-                    <a
-                        className={
-                            currentPage === 'map' && !selectedPlace
-                                ? 'active'
-                                : ''
-                        }
-                        href="#map"
-                        onClick={event => {
-                            event.preventDefault()
-                            openMap()
-                        }}
-                    >
-                        Map
-                    </a>
-
-                    <a href="#about">About</a>
-                </nav>
-
-                <button className="account-button">
-                    Sign in
-                </button>
+                    <button className="account-button">
+                        Sign in
+                    </button>
+                </div>
             </header>
 
-            <main className="main-content">
+            <main
+                className={`main-content ${isDiscover ? 'main-content-full' : ''}`}
+            >
 
                 {/* Place Details */}
                 {selectedPlace ? (
@@ -158,244 +203,220 @@ function App() {
                         onBack={() => setSelectedPlace(null)}
                     />
 
-                ) : currentPage === 'map' ? (
-
-                    /* Map Page */
-                    <MapPage
-                        places={regionPlaces}
-                        onSelectPlace={openPlace}
-                    />
-
                 ) : (
 
-                    /* Discover Page */
-                    <>
+                    /* Discover and Map */
+                    <div
+                        className={`discover ${!content ? 'discover-no-hero' : ''}`}
+                    >
 
-                        {/* Welcome */}
-                        <section className="welcome">
-                            <p className="eyebrow">
-                                EXPLORE THE PHILIPPINES
-                            </p>
-
+                        {/* Welcome screen */}
+                        <section className="welcome-screen">
                             <h1>
-                                Discover places worth finding.
+                                Welcome to {selectedRegion?.name ?? 'Northern Mindanao'}
                             </h1>
 
                             <p>
-                                Explore destinations, local businesses, and ways to get around.
+                                Discover places, experiences, and local services.
                             </p>
-                        </section>
 
-                        {/* Loading state */}
-                        {loading && (
-                            <p className="content-message">
-                                Loading LugarLang content...
-                            </p>
-                        )}
-
-                        {/* Error state */}
-                        {error && (
-                            <div className="content-message error-message">
-                                <p>
-                                    We couldn't load the latest LugarLang content.
-                                </p>
-
-                                <p>{error}</p>
-                            </div>
-                        )}
-
-                        {/* Loaded content */}
-                        {content && (
-                            <>
-
-                                {/* Region banner */}
-                                <section
-                                    className="region-banner"
-                                    style={
-                                        selectedRegion?.photo
-                                            ? {
-                                                backgroundImage: `linear-gradient(90deg, rgba(32, 55, 70, 0.88), rgba(32, 55, 70, 0.25)), url("${selectedRegion.photo}")`,
-                                                backgroundSize: 'cover',
-                                                backgroundPosition: 'center',
-                                            }
-                                            : undefined
+                            <div className="welcome-region">
+                                <button
+                                    type="button"
+                                    className="welcome-region-button"
+                                    aria-expanded={regionMenuOpen}
+                                    onClick={() =>
+                                        setRegionMenuOpen(open => !open)
                                     }
                                 >
-                                    <div>
-                                        <p className="eyebrow">
-                                            YOUR SELECTED REGION
-                                        </p>
+                                        See other regions
+                                </button>
 
-                                        <h2>
-                                            {selectedRegion?.name ?? 'Explore the Philippines'}
-                                        </h2>
+                                {regionMenuOpen && (
+                                    <div className="welcome-region-menu">
+                                        {availableRegions.map(region => (
+                                            <button
+                                                key={region.name}
+                                                type="button"
+                                                className={
+                                                    region.name === selectedRegion?.name
+                                                        ? 'active'
+                                                        : ''
+                                                }
+                                                onClick={() =>
+                                                    chooseRegion(region.name)
+                                                }
+                                            >
+                                                {region.name}
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        </section>
+
+                        {/* Hero billboard */}
+                        {content && (
+                            <HeroBillboard
+                                regionName={selectedRegion?.name ?? 'Philippines'}
+                                places={heroPlaces}
+                                activeIndex={activeHeroIndex}
+                                onSelectIndex={setHeroIndex}
+                                onViewDetails={openPlace}
+                            />
+                        )}
+
+                        {/* Two-panel switcher */}
+                        <div className="discover-rows discover-switcher-wrap">
+                            <div className="discover-tabs">
+                                <button
+                                    type="button"
+                                    className={currentPage === 'discover' ? 'active' : ''}
+                                    onClick={() => setCurrentPage('discover')}
+                                >
+                                    ◎ Discover
+                                </button>
+
+                                <button
+                                    type="button"
+                                    className={currentPage === 'map' ? 'active' : ''}
+                                    onClick={() => setCurrentPage('map')}
+                                >
+                                    🗺 Map
+                                </button>
+                                <button
+                                    type="button"
+                                    className={currentPage === 'ride' ? 'active' : ''}
+                                    onClick={() => setCurrentPage('ride')}
+                                >
+                                    🚗 Ride
+                                </button>
+                            </div>
+                        </div>
+
+                        {currentPage === 'map' ? (
+
+                            /* MAP PANEL */
+                            <div className="discover-rows">
+                                <div className="map-panel">
+                                    <MapPage
+                                        places={regionPlaces}
+                                        onSelectPlace={openPlace}
+                                    />
+                                </div>
+                            </div>
+
+                            ) : currentPage === 'ride' ? (
+
+                                /* RIDE HAILING PANEL */
+                                <div className="discover-rows">
+                                    <section className="ride-section">
+                                        <h2>Ride Hailing</h2>
 
                                         <p>
-                                            Discover places, experiences, and local services.
+                                            Find available transportation services in your area.
+                                        </p>
+                                    </section>
+                                </div>
+
+                            ) : (
+
+                                /* DISCOVER PANEL */
+                            <div className="discover-rows">
+
+                                {/* Loading state */}
+                                {loading && (
+                                    <p className="content-message">
+                                        Loading LugarLang content...
+                                    </p>
+                                )}
+
+                                {/* Error state */}
+                                {error && (
+                                    <div className="content-message error-message">
+                                        <p>
+                                            We couldn't load the latest LugarLang content.
                                         </p>
 
-                                        <button className="primary-button">
-                                            Explore region
-                                        </button>
+                                        <p>{error}</p>
                                     </div>
-                                </section>
+                                )}
 
-                                {/* Categories */}
-                                <section className="explore-section">
-                                    <div className="section-heading">
-                                        <div>
-                                            <h2>Explore</h2>
-
-                                            <p>
-                                                Find something interesting around the region.
-                                            </p>
+                                {/* Category cards */}
+                                {content && categoryRows.length > 0 && (
+                                    <section className="place-row">
+                                        <div className="place-row-heading">
+                                            <h2>Explore by category</h2>
                                         </div>
-                                    </div>
 
-                                    <div className="category-grid">
-                                        {enabledCategories.map(category => {
-                                            const placeCount = regionPlaces.filter(
-                                                place => place.categoryId === category.id
-                                            ).length
+                                        <div className="info-card-grid">
+                                            {categoryRows.map(row => {
+                                                const firstWithPhoto = row.places.find(
+                                                    place => place.photos?.[0] || place.imageUrl
+                                                )
 
-                                            const isSelected =
-                                                selectedCategoryId === category.id
-
-                                            return (
-                                                <article
-                                                    className={`category-card ${isSelected ? 'selected' : ''}`}
-                                                    key={category.id}
-                                                    role="button"
-                                                    tabIndex={0}
-                                                    aria-pressed={isSelected}
-                                                    onClick={() =>
-                                                        setSelectedCategoryId(
-                                                            isSelected ? null : category.id
-                                                        )
-                                                    }
-                                                    onKeyDown={event => {
-                                                        if (
-                                                            event.key === 'Enter' ||
-                                                            event.key === ' '
-                                                        ) {
-                                                            event.preventDefault()
-
-                                                            setSelectedCategoryId(
-                                                                isSelected ? null : category.id
-                                                            )
-                                                        }
-                                                    }}
-                                                >
-                                                    <span>{category.icon}</span>
-
-                                                    <h3>{category.name}</h3>
-
-                                                    <p>
-                                                        {placeCount}{' '}
-                                                        {placeCount === 1 ? 'place' : 'places'} available
-                                                    </p>
-                                                </article>
-                                            )
-                                        })}
-                                    </div>
-                                </section>
-
-                                {/* Places */}
-                                <section className="explore-section">
-                                    <div className="section-heading">
-                                        <div>
-                                            <h2>
-                                                {selectedCategory
-                                                    ? `${selectedCategory.name} Places`
-                                                    : 'Featured Places'}
-                                            </h2>
-
-                                            <p>
-                                                {selectedCategory
-                                                    ? `Explore ${selectedCategory.name.toLowerCase()} in ${selectedRegion?.name}.`
-                                                    : "Discover some of the region's highlighted destinations."}
-                                            </p>
-
-                                            {selectedCategory && (
-                                                <button
-                                                    className="primary-button"
-                                                    onClick={() => setSelectedCategoryId(null)}
-                                                >
-                                                    Show all featured places
-                                                </button>
-                                            )}
-                                        </div>
-                                    </div>
-
-                                    {displayedPlaces.length > 0 ? (
-                                        <div className="category-grid">
-                                            {displayedPlaces.map(place => {
-                                                const photo =
-                                                    place.photos?.[0] || place.imageUrl
+                                                const cardPhoto =
+                                                    firstWithPhoto?.photos?.[0] ||
+                                                    firstWithPhoto?.imageUrl
 
                                                 return (
-                                                    <article
-                                                        className="category-card"
-                                                        key={place.id}
-                                                        role="button"
-                                                        tabIndex={0}
-                                                        onClick={() => openPlace(place)}
-                                                        onKeyDown={event => {
-                                                            if (
-                                                                event.key === 'Enter' ||
-                                                                event.key === ' '
-                                                            ) {
-                                                                event.preventDefault()
-                                                                openPlace(place)
-                                                            }
-                                                        }}
+                                                    <button
+                                                        key={row.category.id}
+                                                        type="button"
+                                                        className="info-card"
+                                                        style={
+                                                            cardPhoto
+                                                                ? { backgroundImage: `url("${cardPhoto}")` }
+                                                                : undefined
+                                                        }
+                                                        onClick={() =>
+                                                            document
+                                                                .getElementById(`category-${row.category.id}`)
+                                                                ?.scrollIntoView({
+                                                                    behavior: 'smooth',
+                                                                    block: 'start',
+                                                                })
+                                                        }
                                                     >
-                                                        {photo ? (
-                                                            <img
-                                                                src={photo}
-                                                                alt={place.name}
-                                                                style={{
-                                                                    width: '100%',
-                                                                    height: '150px',
-                                                                    objectFit: 'cover',
-                                                                    borderRadius: '8px',
-                                                                }}
-                                                            />
-                                                        ) : (
-                                                            <span>📍</span>
-                                                        )}
+                                                        <span className="info-card-shade" />
 
-                                                        <h3>{place.name}</h3>
-
-                                                        <p>
-                                                            {place.category} · {place.city}
-                                                        </p>
-                                                    </article>
+                                                        <span className="info-card-title">
+                                                            {row.category.name}
+                                                        </span>
+                                                    </button>
                                                 )
                                             })}
                                         </div>
-                                    ) : (
-                                        <p>
-                                            {selectedCategory
-                                                ? `No ${selectedCategory.name.toLowerCase()} places are available in this region yet.`
-                                                : 'No featured places are available in this region yet.'}
-                                        </p>
-                                    )}
-                                </section>
+                                    </section>
+                                )}
 
-                            </>
+                                {/* Featured row */}
+                                {content && moreFeaturedPlaces.length > 0 && (
+                                    <PlaceRow
+                                        title={`More featured in ${selectedRegion?.name ?? 'the region'}`}
+                                        places={moreFeaturedPlaces}
+                                        onSelectPlace={openPlace}
+                                    />
+                                )}
+
+                                {/* One row per category */}
+                                {content && categoryRows.map(row => (
+                                    <div
+                                        key={row.category.id}
+                                        id={`category-${row.category.id}`}
+                                    >
+                                        <PlaceRow
+                                            title={row.category.name}
+                                            places={row.places}
+                                            onSelectPlace={openPlace}
+                                        />
+                                    </div>
+                                ))}
+
+
+                            </div>
                         )}
-
-                        {/* Ride Hailing */}
-                        <section className="ride-section">
-                            <h2>Ride Hailing</h2>
-
-                            <p>
-                                Find available transportation services in your area.
-                            </p>
-                        </section>
-
-                    </>
+                    </div>
                 )}
 
             </main>

@@ -20,6 +20,12 @@ interface MapPageProps {
     onSelectPlace: (place: Place) => void
 }
 
+interface MapPageProps {
+    places: Place[]
+    onSelectPlace: (place: Place) => void
+    initialDestinationId?: string
+}
+
 interface PanelPosition {
     right: number
     top: number
@@ -507,13 +513,13 @@ function RoutePlannerPanel({
     )
 }
 
-function MapPage({ places, onSelectPlace }: MapPageProps) {
+function MapPage({ places, onSelectPlace, initialDestinationId = '' }: MapPageProps) {
     const [searchTerm, setSearchTerm] = useState('')
     const [selectedCategory, setSelectedCategory] = useState('all')
     const [focusedPlaceId, setFocusedPlaceId] = useState<string | null>(null)
 
     const [originPlaceId, setOriginPlaceId] = useState('')
-    const [destinationPlaceId, setDestinationPlaceId] = useState('')
+    const [destinationPlaceId, setDestinationPlaceId] = useState(initialDestinationId)
 
     const [routeResponse, setRouteResponse] =
         useState<RoutePlanResponse | null>(null)
