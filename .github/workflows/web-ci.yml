@@ -74,4 +74,6 @@ jobs:
           args: >
             -Dsonar.organization=${{ steps.auth.outputs.organization }}
             -Dsonar.projectKey=${{ steps.auth.outputs.project-key }}
+            -Dsonar.sources=src
+            -Dsonar.tests=unit-tests,tests
             -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
