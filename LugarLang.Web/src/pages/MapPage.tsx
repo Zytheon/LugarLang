@@ -18,11 +18,6 @@ import { planRoutes } from '../services/contentService'
 interface MapPageProps {
     places: Place[]
     onSelectPlace: (place: Place) => void
-}
-
-interface MapPageProps {
-    places: Place[]
-    onSelectPlace: (place: Place) => void
     initialDestinationId?: string
 }
 
