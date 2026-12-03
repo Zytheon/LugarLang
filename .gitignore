@@ -15,3 +15,6 @@ obj/
 # Windows
 Thumbs.db
 Desktop.ini
+
+# LugarLang Web test coverage
+/LugarLang.Web/coverage/

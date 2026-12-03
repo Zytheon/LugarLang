@@ -20,19 +20,33 @@ test.beforeEach(async ({ page }) => {
 test('Discover page loads LugarLang content', async ({ page }) => {
     await expect(
         page.getByRole('heading', {
-            name: 'Discover places worth finding.',
+            name: 'Welcome to Northern Mindanao',
+        })
+    ).toBeVisible();
+
+    await expect(
+        page.getByText(
+            'Discover places, experiences, and local services.'
+        )
+    ).toBeVisible();
+
+    await expect(
+        page.getByRole('heading', {
+            name: 'Explore by category',
         })
     ).toBeVisible();
 
     await expect(
         page.getByRole('heading', {
-            name: 'Northern Mindanao',
+            name: 'Food',
+            level: 2,
         })
     ).toBeVisible();
 
     await expect(
         page.getByRole('heading', {
-            name: 'Featured Places',
+            name: 'Offices',
+            level: 2,
         })
     ).toBeVisible();
 });
@@ -40,46 +54,52 @@ test('Discover page loads LugarLang content', async ({ page }) => {
 test('categories are displayed', async ({ page }) => {
     await expect(
         page.getByRole('button', {
-            name: /Food 2 places available/,
+            name: 'Food',
+            exact: true,
         })
     ).toBeVisible();
 
     await expect(
         page.getByRole('button', {
-            name: /Offices 1 place available/,
+            name: 'Offices',
+            exact: true,
         })
     ).toBeVisible();
 });
 
-test('selecting a category filters the displayed places', async ({ page }) => {
-    const foodCategory = page.getByRole('button', {
-        name: /Food 2 places available/,
-    });
-
-    await foodCategory.click();
-
-    await expect(foodCategory).toHaveAttribute('aria-pressed', 'true');
+test('selecting a category navigates to its places', async ({ page }) => {
+    await page.getByRole('button', {
+        name: 'Food',
+        exact: true,
+    }).click();
 
     await expect(
-        page.getByRole('heading', { name: 'Food Places' })
+        page.locator('#category-food')
+    ).toBeInViewport();
+
+    await expect(
+        page.locator('#category-food').getByRole('heading', {
+            name: 'Food',
+            level: 2,
+        })
     ).toBeVisible();
 
     await expect(
-        page.getByRole('heading', { name: 'Cucina Higala' })
+        page.locator('#category-food .place-tile').filter({
+            hasText: 'Cucina Higala',
+        })
     ).toBeVisible();
 
     await expect(
-        page.getByRole('heading', { name: 'Test Food Place' })
+        page.locator('#category-offices .place-tile').filter({
+            hasText: 'Test Office',
+        })
     ).toBeVisible();
-
-    await expect(
-        page.getByRole('heading', { name: 'Test Office' })
-    ).not.toBeVisible();
 });
 
 test('selecting a place opens its details', async ({ page }) => {
-    await page.getByRole('button', {
-        name: /Cucina Higala/,
+    await page.locator('#category-food .place-tile').filter({
+        hasText: 'Cucina Higala',
     }).click();
 
     await expect(
@@ -95,8 +115,8 @@ test('selecting a place opens its details', async ({ page }) => {
 });
 
 test('returning from place details restores Discover', async ({ page }) => {
-    await page.getByRole('button', {
-        name: /Cucina Higala/,
+    await page.locator('#category-food .place-tile').filter({
+        hasText: 'Cucina Higala',
     }).click();
 
     await page.getByRole('button', {
@@ -105,13 +125,13 @@ test('returning from place details restores Discover', async ({ page }) => {
 
     await expect(
         page.getByRole('heading', {
-            name: 'Discover places worth finding.',
+            name: 'Welcome to Northern Mindanao',
         })
     ).toBeVisible();
 
     await expect(
         page.getByRole('heading', {
-            name: 'Featured Places',
+            name: 'Explore by category',
         })
     ).toBeVisible();
 });

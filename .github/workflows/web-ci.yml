@@ -48,6 +48,9 @@ jobs:
       - name: Build application
         run: npm run build
 
+      - name: Run Vitest with coverage
+        run: npm run test:coverage
+
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 
@@ -67,6 +70,10 @@ jobs:
       - name: SonarQube Cloud Scan
         uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16
         with:
+          projectBaseDir: LugarLang.Web
           args: >
             -Dsonar.organization=${{ steps.auth.outputs.organization }}
             -Dsonar.projectKey=${{ steps.auth.outputs.project-key }}
+            -Dsonar.sources=src
+            -Dsonar.tests=unit-tests,tests
+            -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
