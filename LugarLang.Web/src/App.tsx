@@ -1,11 +1,10 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import './App.css'
 
 import { getContent } from './services/contentService'
 import type { ContentBundle, Place } from './types/content'
 
 import PlaceDetails from './pages/PlaceDetails'
-import MapPage from './pages/MapPage'
 import HeroBillboard from './components/HeroBillboard'
 import PlaceRow from './components/PlaceRow'
 
@@ -17,6 +16,8 @@ const MIN_ROW_PLACES = 1
 
 // Maximum number of featured places the hero rotates through.
 const MAX_HERO_PLACES = 5
+
+const MapPage = lazy(() => import('./pages/MapPage'))
 
 function App() {
     const [content, setContent] = useState<ContentBundle | null>(null)
@@ -299,10 +300,18 @@ function App() {
                             /* MAP PANEL */
                             <div className="discover-rows">
                                 <div className="map-panel">
-                                    <MapPage
-                                        places={regionPlaces}
-                                        onSelectPlace={openPlace}
-                                    />
+                                        <Suspense
+                                            fallback={
+                                                <div className="content-message">
+                                                    Loading map...
+                                                </div>
+                                            }
+                                        >
+                                            <MapPage
+                                                places={regionPlaces}
+                                                onSelectPlace={openPlace}
+                                            />
+                                        </Suspense>
                                 </div>
                             </div>
 
