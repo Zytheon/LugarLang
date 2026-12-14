@@ -91,6 +91,27 @@ describe("getContent", () => {
         );
     });
 
+    it("preserves malformed photo URLs", async () => {
+        const malformedUrl = "http://[";
+
+        const bundleWithMalformedUrl: ContentBundle = {
+            ...bundle,
+            places: bundle.places.map(place => ({
+                ...place,
+                photos: [malformedUrl],
+            })),
+        };
+
+        fetchMock.mockResolvedValueOnce({
+            ok: true,
+            json: async () => bundleWithMalformedUrl,
+        });
+
+        const result = await getContent();
+
+        expect(result.places[0].photos[0]).toBe(malformedUrl);
+    });
+
     it("rewrites region photos", async () => {
         const result = await getContent();
 
