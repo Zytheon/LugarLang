@@ -161,7 +161,9 @@ describe('App', () => {
 
         fireEvent.click(screen.getByRole('button', { name: /Map/ }))
 
-        expect(screen.getByTestId('mock-map-page')).toBeInTheDocument()
+        expect(
+            await screen.findByTestId('mock-map-page')
+        ).toBeInTheDocument()
 
         fireEvent.click(screen.getByRole('button', { name: /Ride/ }))
 

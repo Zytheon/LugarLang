@@ -24,6 +24,7 @@ export default defineConfig({
                 'src/components/HeroBillboard.tsx',
                 'src/components/PlaceRow.tsx',
                 'src/pages/MapPage.tsx',
+                'src/services/contentService.ts',
             ],
 
             exclude: [
